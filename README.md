@@ -3,8 +3,7 @@
 Android অ্যাপ ব্যবহারের সময় নিয়ন্ত্রণ এবং সাম্প্রতিক ব্যাকগ্রাউন্ড অ্যাপ/ব্রাউজার কার্যকলাপ দেখার জন্য একটি ব্যক্তিগত productivity app।
 
 <p align="center">
-  <a href="https://github.com/HasibApps/apk-07/releases/latest"><strong>সর্বশেষ APK ডাউনলোড করুন</strong></a>
-  · <a href="https://github.com/HasibApps/apk-07/releases">সব Release</a>
+  <a href="https://github.com/HasibApps/apk-07/releases"><strong>GitHub Releases</strong></a>
   · <a href="https://github.com/HasibApps/apk-07/actions/workflows/android-release.yml">Build workflow</a>
 </p>
 
@@ -18,10 +17,10 @@ Android অ্যাপ ব্যবহারের সময় নিয়ন্ত
 | সর্বনিম্ন Android সংস্করণ | Android 7.0 (API 24) |
 | Build target | Android API 36, extension 1 |
 | Release ফাইল | `One-Google.apk` |
-| APK ডাউনলোড | [সর্বশেষ Release থেকে APK](https://github.com/HasibApps/apk-07/releases/latest/download/One-Google.apk) |
+| APK ডাউনলোড | এই নতুন build-এর APK এখনও প্রকাশিত হয়নি; প্রকাশিত হলে [GitHub Releases](https://github.com/HasibApps/apk-07/releases)-এ পাওয়া যাবে |
 | SHA-256 | প্রতিটি Release-এর `One-Google.apk.sha256` ফাইলে |
 
-> নতুন Release প্রকাশিত হলে উপরের “সর্বশেষ APK” লিংকটি স্বয়ংক্রিয়ভাবে সর্বশেষ সংস্করণ দেখাবে।
+> এই README-তে APK-এর পরিচিতি ও ফিচার দেওয়া আছে; signing secrets যোগ, workflow চালু ও সফল build-এর পরেই নতুন APK Release-এ যুক্ত হবে।
 
 ## কী কী করা যায়
 
