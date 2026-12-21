@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "One Google"
+rootProject.name = "PDF Gallery"
 
 include(":app")
