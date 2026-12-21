@@ -47,9 +47,9 @@ App Time Limiter Android-এর জন্য একটি দৈনিক অ্
 
 ## 🛠️ GitHub Actions build ও signing
 
-`build-release.yml` GitHub Actions-এ **signed release APK** তৈরি করে, build artifact সংরক্ষণ করে এবং `app-time-limiter-v3.0.0` নামে GitHub Release-এ APK ও SHA-256 checksum প্রকাশ করে। Release build-এর upload key গোপন রাখার জন্য repository secrets প্রয়োজন; keystore বা password কখনও repository-তে commit করবেন না।
+`.github/workflows/build.yml` GitHub Actions-এ **signed release APK** তৈরি করে, build artifact সংরক্ষণ করে এবং `app-time-limiter-v3.0.0` নামে GitHub Release-এ APK ও SHA-256 checksum প্রকাশ করে। যদি signing secrets না থাকে এবং এই version-এর Release এখনো না থাকে, workflow runner-এ নতুন অস্থায়ী signing certificate তৈরি করে প্রথম APK প্রকাশ করতে পারে। সেই private key build শেষে রাখা হয় না—ফলে ভিন্ন certificate-এ তৈরি পরবর্তী APK দিয়ে এই ইনস্টলেশন update হবে না; update করতে app uninstall করে নতুন APK install করতে হবে। স্থায়ী certificate দিয়ে পরবর্তী update প্রকাশের জন্য নিচের secrets সেট করুন। কোনো keystore বা password repository-তে commit করবেন না।
 
-প্রথমবার maintainer-কে একটি স্থায়ী upload key তৈরি করে GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**-এ এই তিনটি secret যোগ করতে হবে:
+স্থায়ী upload key ব্যবহার করতে GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**-এ এই তিনটি secret যোগ করুন:
 
 - `ANDROID_KEYSTORE_BASE64` — `upload` alias-সহ keystore ফাইলের এক লাইনের Base64
 - `ANDROID_KEYSTORE_PASSWORD` — keystore password
