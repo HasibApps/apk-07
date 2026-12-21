@@ -56,59 +56,62 @@ jobs:
         run: |
           mkdir -p dist
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          cp "$APK" dist/AppTimeLimiter-v4.0.apk
+          cp "$APK" dist/PdfGallery-v7.0.apk
           echo "Signed APK ready:"
           ls -lh dist/
-          du -h dist/AppTimeLimiter-v4.0.apk
+          du -h dist/PdfGallery-v7.0.apk
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AppTimeLimiter-v4.0-signed-apk
-          path: dist/AppTimeLimiter-v4.0.apk
+          name: PdfGallery-v7.0-signed-apk
+          path: dist/PdfGallery-v7.0.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v4.0"
-          TITLE="App Time Limiter v4.0"
+          TAG="pdf-gallery-v7.0"
+          TITLE="PDF Gallery v7.0"
           cat > release-notes.md <<'EOF'
-          ## 📱 App Time Limiter v4.0 (One Google)
+          ## 📚 PDF Gallery v7.0
 
-          GitHub Actions দিয়ে সাইনড করে বিল্ড করা অফিসিয়াল APK।
+          GitHub Actions দিয়ে সাইনড করে বিল্ড করা অফিসিয়াল APK (`pdf-gallery-v07_12-21.zip` সোর্স থেকে)।
 
           ### 📦 APK ডিটেইলস
           | বিষয় | তথ্য |
           |---|---|
-          | ফাইল | `AppTimeLimiter-v4.0.apk` |
-          | ভার্সন | 4.0 (versionCode 4) |
-          | প্যাকেজ | `com.onegoogle.applimiter` |
+          | ফাইল | `PdfGallery-v7.0.apk` |
+          | ভার্সন | 7.0 (versionCode 7) |
+          | প্যাকেজ | `com.aistudio.pdfgallery.kxrvmp` |
           | minSdk | 24 (Android 7.0+) |
           | targetSdk | 36 |
           | সাইনিং | Release keystore (alias `upload`) |
           | বিল্ড | Gradle 9.3.1 · AGP 9.1.1 · JDK 17 |
 
           ### ⬇️ ডাউনলোড
-          https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.apk
+          https://github.com/HasibApps/apk-07/releases/download/pdf-gallery-v7.0/PdfGallery-v7.0.apk
 
           ### ✨ মূল ফিচার
-          - প্রতিটি অ্যাপের জন্য দৈনিক ব্যবহারের সময়সীমা (ঘণ্টা/মিনিট)
-          - সীমা শেষ হলে Accessibility Service দিয়ে সাথে সাথে Home স্ক্রিনে ফেরানো
-          - সার্চ ও ফিল্টার চিপস (All / Limited Only / Used Today)
-          - Background Apps & Websites ইনসপেক্টর
-          - Shizuku মোড, Wi-Fi Auto-Off, থিম টগল ও আরও অনেক কিছু
+          - ডিভাইসের সব PDF অটো-স্ক্যান, কাস্টম ফোল্ডার, ফেভারিট ও সার্চ
+          - Google Drive / URL থেকে PDF ডাউনলোড (pause/resume, foreground service)
+          - PdfRenderer ভিউয়ার — pinch/double-tap zoom, fast scroll bar, page jump
+          - Page Crop snippet (Invert / B&W), Google Lens অটো-কপি, ML Kit OCR
+          - Unlimited Notes — বাংলা/English, formula preview, (পৃষ্ঠা=N) ট্যাগ, .txt export
+          - JSON ও Drive backup/restore
 
           ---
           *Automated build by GitHub Actions — workflow: `build.yml`*
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/AppTimeLimiter-v4.0.apk --clobber
+            gh release upload "$TAG" dist/PdfGallery-v7.0.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md
             echo "Release $TAG updated with new APK."
           else
-            gh release create "$TAG" dist/AppTimeLimiter-v4.0.apk \
+            gh release create "$TAG" dist/PdfGallery-v7.0.apk \
               --title "$TITLE" \
+              --target "$GITHUB_SHA" \
               --notes-file release-notes.md
             echo "Release $TAG created."
           fi

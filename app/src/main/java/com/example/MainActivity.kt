@@ -1,476 +1,535 @@
 package com.example
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
-import androidx.core.widget.doAfterTextChanged
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import com.example.data.AppPreferences
-import com.example.databinding.ActivityMainBinding
-import com.example.databinding.BottomSheetBackgroundAppsBinding
-import com.example.databinding.BottomSheetSettingsBinding
-import com.example.databinding.DialogSetLimitBinding
-import com.example.model.AppLimitItem
-import com.example.ui.AppFilter
-import com.example.ui.AppLimitAdapter
-import com.example.ui.BackgroundAppAdapter
-import com.example.ui.MainUiState
-import com.example.ui.MainViewModel
-import com.example.util.PermissionHelper
-import com.example.util.ShizukuHelper
-import rikka.shizuku.Shizuku
-import com.example.util.UsageTracker
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.launch
+import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.main.CreateFolderDialog
+import com.example.ui.main.DeleteConfirmDialog
+import com.example.ui.main.DeleteFolderConfirmDialog
+import com.example.ui.main.ImportUrlDialog
+import com.example.ui.main.MainMenuBottomSheet
+import com.example.ui.main.MainScreen
+import com.example.ui.main.MainViewModel
+import com.example.ui.main.ManageFolderDialog
+import com.example.ui.main.MoveToFolderDialog
+import com.example.ui.main.PdfOptionsBottomSheet
+import com.example.ui.main.RenamePdfDialog
+import com.example.ui.notes.DownloadNoteTxtDialog
+import com.example.ui.theme.PdfGalleryTheme
+import java.io.File
 
-/**
- * Main screen of One Google built with ViewBinding and Material Design 3 XML layouts.
- * Displays the full-screen app list with search and filter chips, while Permissions and
- * Background Apps & Websites live cleanly inside the top-right Settings sheet.
- */
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
-    private lateinit var appAdapter: AppLimitAdapter
 
-    private var activeSettingsSheetBinding: BottomSheetSettingsBinding? = null
-    private var activeBgSheetBinding: BottomSheetBackgroundAppsBinding? = null
-    private var activeBgAdapter: BackgroundAppAdapter? = null
+    private var showMainMenuSheet by mutableStateOf(false)
+    private var showImportUrlDialog by mutableStateOf(false)
+    private var prefilledShareUrl by mutableStateOf<String?>(null)
+    private var selectedImportCoverUri by mutableStateOf<Uri?>(null)
+    private var targetItemIdForCoverChange: String? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        AppPreferences.applySavedTheme(this)
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+    private var showCreateFolderDialog by mutableStateOf(false)
+    private var showCreateFolderForSelectedDialog by mutableStateOf(false)
+    private var pendingMovePdfAfterFolderCreate by mutableStateOf<PdfFile?>(null)
+    private var managingFolderId by mutableStateOf<String?>(null)
+    private var deletingFolderId by mutableStateOf<String?>(null)
 
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+    private var activeOptionsPdf by mutableStateOf<PdfFile?>(null)
+    private var moveFolderPdf by mutableStateOf<PdfFile?>(null)
+    private var renamePdfTarget by mutableStateOf<PdfFile?>(null)
+    private var deletePdfTarget by mutableStateOf<PdfFile?>(null)
+    private var saveNoteTxtTarget by mutableStateOf<Pair<String, String>?>(null)
+    private var deleteUrlItemTarget by mutableStateOf<UrlPdfItem?>(null)
 
-        applyWindowInsets()
-        setupToolbar()
-        setupSearchAndFilters()
-        setupRecyclerView()
-        observeUiState()
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
-        Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener)
+    private val storagePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.loadPdfFiles()
     }
 
-    private val shizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { _, result ->
-            if (result == PackageManager.PERMISSION_GRANTED) applyShizukuFix()
-            refreshPermissionStatuses()
-        }
-
-    private val shizukuBinderListener = Shizuku.OnBinderReceivedListener {
-        applyShizukuFix()
-        refreshPermissionStatuses()
-    }
-
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
-        Shizuku.removeBinderReceivedListener(shizukuBinderListener)
-        super.onDestroy()
-    }
-
-    private fun applyShizukuFix() {
-        if (!AppPreferences.isShizukuModeEnabled(this) || !ShizukuHelper.isReady()) return
-        ShizukuHelper.applyBackgroundFix(this) { success ->
-            runOnUiThread {
-                if (!success) {
-                    Toast.makeText(this, R.string.toast_shizuku_failed, Toast.LENGTH_LONG).show()
-                }
-                refreshPermissionStatuses()
+    private val pickPdfLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
             }
+            viewModel.importPdfFromUri(uri)
+        }
+    }
+
+    private val pickImportCoverLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedImportCoverUri = uri
+        }
+    }
+
+    private val changeExistingCoverLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val itemId = targetItemIdForCoverChange
+        targetItemIdForCoverChange = null
+        if (uri != null && itemId != null) {
+            viewModel.updateCoverForUrlItem(itemId, uri)
+        }
+    }
+
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackup(uri)
+        }
+    }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importBackup(uri)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        applyShizukuFix()
-        refreshPermissionStatuses()
-        viewModel.refreshAll()
-    }
-
-    private fun applyWindowInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.rootCoordinator) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.appBar.updatePadding(top = systemBars.top)
-            binding.rvApps.updatePadding(
-                bottom = systemBars.bottom + resources.getDimensionPixelSize(R.dimen.list_bottom_padding)
-            )
-            insets
+        ShizukuHelper.ensureAccessibility(this)
+        if (DriveBackup.restored) {
+            DriveBackup.restored = false
+            viewModel.reloadAfterRestore()
         }
     }
 
-    private fun setupToolbar() {
-        updateThemeMenuIcon()
-        binding.toolbar.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.action_refresh -> {
-                    refreshPermissionStatuses()
-                    viewModel.refreshAll()
-                    Toast.makeText(this, R.string.toast_refreshed, Toast.LENGTH_SHORT).show()
-                    true
-                }
-                R.id.action_toggle_theme -> {
-                    AppPreferences.toggleDarkLightTheme(this)
-                    updateThemeMenuIcon()
-                    true
-                }
-                R.id.action_settings -> {
-                    showSettingsBottomSheet()
-                    true
-                }
-                R.id.action_reset_all -> {
-                    showResetAllConfirmationDialog()
-                    true
-                }
-                else -> false
-            }
-        }
-    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applySavedTheme(this)
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
 
-    private fun updateThemeMenuIcon() {
-        val themeItem = binding.toolbar.menu.findItem(R.id.action_toggle_theme) ?: return
-        val isDark = AppPreferences.isDarkThemeActive(this)
-        themeItem.setIcon(if (isDark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode)
-    }
+        stopFloatingBubbleIfRunning()
+        checkStoragePermissionAndLoad()
+        handleIncomingShareIntent(intent)
 
-    private fun showSettingsBottomSheet() {
-        val sheetDialog = BottomSheetDialog(this)
-        val sheetBinding = BottomSheetSettingsBinding.inflate(layoutInflater)
-        sheetDialog.setContentView(sheetBinding.root)
+        setContent {
+            val isDark by ThemeManager.darkModeFlow.collectAsStateWithLifecycle()
+            val isDownloadsTab by viewModel.isDownloadsTab.collectAsStateWithLifecycle()
+            val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+            val pdfList by viewModel.filteredPdfList.collectAsStateWithLifecycle()
+            val allPdfs by viewModel.pdfList.collectAsStateWithLifecycle()
+            val urlItems by viewModel.filteredUrlItems.collectAsStateWithLifecycle()
+            val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+            val selectedFolder by viewModel.selectedFolder.collectAsStateWithLifecycle()
+            val folders by viewModel.folders.collectAsStateWithLifecycle()
+            val selectedKeys by viewModel.selectedPdfKeys.collectAsStateWithLifecycle()
+            val favoriteKeys by viewModel.favoriteKeys.collectAsStateWithLifecycle()
+            val thumbnailCache by viewModel.thumbnailCache.collectAsStateWithLifecycle()
+            val pageCountCache by viewModel.pageCountCache.collectAsStateWithLifecycle()
+            val downloadProgressMap by viewModel.downloadProgressMap.collectAsStateWithLifecycle()
 
-        sheetBinding.btnUsageAccess.setOnClickListener {
-            PermissionHelper.openUsageAccessSettings(this)
-        }
-        sheetBinding.btnAccessibility.setOnClickListener {
-            PermissionHelper.openAccessibilitySettings(this)
-        }
-        sheetBinding.btnBatteryOptimization.setOnClickListener {
-            PermissionHelper.openBatteryOptimizationSettings(this)
-        }
-        sheetBinding.btnRefreshBg.setOnClickListener {
-            viewModel.refreshBackgroundApps()
-            Toast.makeText(this, R.string.toast_refreshed, Toast.LENGTH_SHORT).show()
-        }
-        sheetBinding.btnOpenBgSheet.setOnClickListener {
-            sheetDialog.dismiss()
-            showBackgroundAppsBottomSheet()
-        }
-        sheetBinding.cardBackgroundActivity.setOnClickListener {
-            sheetDialog.dismiss()
-            showBackgroundAppsBottomSheet()
-        }
-
-        sheetBinding.switchShizuku.isChecked = AppPreferences.isShizukuModeEnabled(this)
-        sheetBinding.switchShizuku.setOnCheckedChangeListener { _, checked ->
-            AppPreferences.setShizukuModeEnabled(this, checked)
-            if (checked) {
-                when {
-                    !ShizukuHelper.isRunning() ->
-                        Toast.makeText(this, R.string.toast_shizuku_not_running, Toast.LENGTH_LONG).show()
-                    !ShizukuHelper.isReady() -> ShizukuHelper.requestPermission()
-                    else -> applyShizukuFix()
+            LaunchedEffect(Unit) {
+                viewModel.toastEvents.collect { msg ->
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                 }
             }
-            refreshPermissionStatuses()
-        }
 
-        activeSettingsSheetBinding = sheetBinding
-        sheetDialog.setOnDismissListener {
-            activeSettingsSheetBinding = null
-        }
+            val folderCounts = folders.associateWith { viewModel.folderCount(it) }
+            val favoritesCount = viewModel.folderCount(FolderManager.FOLDER_FAVORITES)
 
-        refreshPermissionStatuses()
-        updateBackgroundSummary(viewModel.uiState.value)
-        sheetDialog.show()
-    }
-
-    private fun refreshPermissionStatuses() {
-        val settingsBinding = activeSettingsSheetBinding ?: return
-
-        settingsBinding.tvShizukuStatus.setText(
-            when {
-                !ShizukuHelper.isRunning() -> R.string.shizuku_not_running
-                !ShizukuHelper.isReady() -> R.string.shizuku_no_permission
-                else -> R.string.shizuku_ready
-            }
-        )
-
-        val hasUsageAccess = PermissionHelper.hasUsageAccessPermission(this)
-        settingsBinding.tvUsageStatus.text = getString(
-            if (hasUsageAccess) R.string.status_granted else R.string.status_not_granted
-        )
-        settingsBinding.tvUsageStatus.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (hasUsageAccess) R.color.status_granted_fg else R.color.status_denied_fg
-            )
-        )
-        settingsBinding.ivUsageStatus.setImageResource(
-            if (hasUsageAccess) R.drawable.ic_check_circle else R.drawable.ic_warning_circle
-        )
-
-        val hasAccessibility = PermissionHelper.isAccessibilityServiceEnabled(this)
-        settingsBinding.tvAccessibilityStatus.text = getString(
-            if (hasAccessibility) R.string.status_granted else R.string.status_not_granted
-        )
-        settingsBinding.tvAccessibilityStatus.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (hasAccessibility) R.color.status_granted_fg else R.color.status_denied_fg
-            )
-        )
-        settingsBinding.ivAccessibilityStatus.setImageResource(
-            if (hasAccessibility) R.drawable.ic_check_circle else R.drawable.ic_warning_circle
-        )
-
-        val ignoringBattery = PermissionHelper.isIgnoringBatteryOptimizations(this)
-        settingsBinding.tvBatteryStatus.text = getString(
-            if (ignoringBattery) R.string.status_unrestricted else R.string.status_optimized
-        )
-        settingsBinding.tvBatteryStatus.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (ignoringBattery) R.color.status_granted_fg else R.color.status_warning_fg
-            )
-        )
-        settingsBinding.ivBatteryStatus.setImageResource(
-            if (ignoringBattery) R.drawable.ic_check_circle else R.drawable.ic_warning_circle
-        )
-    }
-
-    private fun setupSearchAndFilters() {
-        binding.etSearch.doAfterTextChanged { editable ->
-            viewModel.updateSearchQuery(editable?.toString().orEmpty())
-        }
-
-        binding.chipGroupFilter.setOnCheckedStateChangeListener { _, checkedIds ->
-            val filter = when (checkedIds.firstOrNull()) {
-                R.id.chip_limited -> AppFilter.LIMITED
-                R.id.chip_used_today -> AppFilter.USED_TODAY
-                else -> AppFilter.ALL
-            }
-            viewModel.updateFilter(filter)
-        }
-    }
-
-    private fun setupRecyclerView() {
-        appAdapter = AppLimitAdapter { appItem ->
-            showSetLimitDialog(appItem)
-        }
-        binding.rvApps.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = appAdapter
-            setHasFixedSize(false)
-        }
-    }
-
-    private fun observeUiState() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.collect { state ->
-                    binding.progressLoading.visibility =
-                        if (state.isLoading) View.VISIBLE else View.GONE
-
-                    appAdapter.submitList(state.apps)
-
-                    binding.layoutEmptyState.visibility =
-                        if (!state.isLoading && state.apps.isEmpty()) View.VISIBLE else View.GONE
-
-                    binding.toolbar.subtitle = if (state.totalInstalledCount > 0) {
-                        getString(
-                            R.string.toolbar_subtitle_format,
-                            state.limitedCount,
-                            state.totalInstalledCount
+            PdfGalleryTheme(darkTheme = isDark) {
+                MainScreen(
+                    isDarkMode = isDark,
+                    isDownloadsTab = isDownloadsTab,
+                    isLoading = isLoading,
+                    pdfList = pdfList,
+                    totalPdfCount = allPdfs.size,
+                    urlItems = urlItems,
+                    searchQuery = searchQuery,
+                    selectedFolder = selectedFolder,
+                    folders = folders,
+                    folderCounts = folderCounts,
+                    favoritesCount = favoritesCount,
+                    selectedKeys = selectedKeys,
+                    favoriteKeys = favoriteKeys,
+                    thumbnailCache = thumbnailCache,
+                    pageCountCache = pageCountCache,
+                    downloadProgressMap = downloadProgressMap,
+                    itemKey = { viewModel.itemKey(it) },
+                    favKey = { FavoritesManager.getPdfKey(it) },
+                    onOpenMenu = { showMainMenuSheet = true },
+                    onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                    onSelectFolder = { viewModel.selectFolder(it) },
+                    onClearFolderFilter = { viewModel.clearFolderFilter() },
+                    onLongClickFolder = { managingFolderId = it },
+                    onCreateFolderClick = {
+                        pendingMovePdfAfterFolderCreate = null
+                        showCreateFolderDialog = true
+                    },
+                    onCreateFolderFromSelectedClick = { showCreateFolderForSelectedDialog = true },
+                    onClearSelectionMode = { viewModel.clearSelectionMode() },
+                    onEnsurePdfLoaded = { viewModel.lazyLoadThumbnailAndPageCount(it) },
+                    onPdfClick = { pdf ->
+                        if (selectedKeys.isNotEmpty()) {
+                            viewModel.toggleSelection(pdf)
+                        } else {
+                            openPdfViewer(pdf)
+                        }
+                    },
+                    onPdfLongClick = { pdf -> viewModel.toggleSelection(pdf) },
+                    onToggleFavorite = { viewModel.toggleFavorite(it) },
+                    onPdfMenuClick = { activeOptionsPdf = it },
+                    onPdfDeleteClick = { deletePdfTarget = it },
+                    onDownloadActionClick = { handleDownloadOrRead(it) },
+                    onCancelDownloadClick = { viewModel.cancelDownload(it) },
+                    onChangeCoverClick = { item ->
+                        targetItemIdForCoverChange = item.id
+                        changeExistingCoverLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
-                    } else {
-                        null
-                    }
+                    },
+                    onCopyUrlLinkClick = { item -> copyText("PDF Link", item.originalUrl, "Link copied") },
+                    onDeleteUrlItemClick = { deleteUrlItemTarget = it },
+                    onSwitchToHome = { viewModel.switchToHomeTab() },
+                    onSwitchToDownloads = { viewModel.switchToDownloadsTab() },
+                    onExportClick = {
+                        exportBackupLauncher.launch("pdf_gallery_backup_${System.currentTimeMillis()}.json")
+                    },
+                    onRestoreClick = {
+                        importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                    },
+                    onImportPdfClick = { pickPdfLauncher.launch(arrayOf("application/pdf")) },
+                    onImportUrlClick = {
+                        prefilledShareUrl = null
+                        selectedImportCoverUri = null
+                        showImportUrlDialog = true
+                    },
+                    onCreateSamplesClick = { viewModel.createSamples() }
+                )
 
-                    updateBackgroundSummary(state)
+                if (showMainMenuSheet) {
+                    MainMenuBottomSheet(
+                        isDarkMode = isDark,
+                        activeFolder = selectedFolder,
+                        totalPdfCount = allPdfs.size,
+                        favoritesCount = favoritesCount,
+                        folders = folders,
+                        folderCounts = folderCounts,
+                        onToggleDarkMode = { checked ->
+                            ThemeManager.setDarkMode(this@MainActivity, checked)
+                        },
+                        onOpenSettings = {
+                            startActivity(Intent(this@MainActivity, PermissionsActivity::class.java))
+                        },
+                        onSelectFolder = { folder ->
+                            viewModel.switchToHomeTab()
+                            viewModel.selectFolder(folder)
+                        },
+                        onRequestCreateFolder = {
+                            pendingMovePdfAfterFolderCreate = null
+                            showCreateFolderDialog = true
+                        },
+                        onRequestDeleteFolder = { deletingFolderId = it },
+                        onDismiss = { showMainMenuSheet = false }
+                    )
+                }
+
+                activeOptionsPdf?.let { pdf ->
+                    PdfOptionsBottomSheet(
+                        pdfFile = pdf,
+                        onMoveToFolder = { moveFolderPdf = pdf },
+                        onOpenWith = { openWithExternalApp(pdf) },
+                        onDelete = { deletePdfTarget = pdf },
+                        onRename = { renamePdfTarget = pdf },
+                        onShare = { PdfUtils.sharePdf(this, pdf) },
+                        onCreateShortcut = { createDesktopShortcut(pdf) },
+                        onShareTxtFile = {
+                            val note = PdfUtils.getUnlimitedNoteForPdfFile(this, pdf)
+                            if (note.isBlank()) {
+                                Toast.makeText(this, "এই PDF-এর আনলিমিটেড নোট খালি রয়েছে", Toast.LENGTH_SHORT).show()
+                            } else if (!PdfUtils.shareNoteAsTxtFile(this, pdf.name, note)) {
+                                Toast.makeText(this, ".txt ফাইল শেয়ার করা যায়নি", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onSaveTxtFile = {
+                            val note = PdfUtils.getUnlimitedNoteForPdfFile(this, pdf)
+                            if (note.isBlank()) {
+                                Toast.makeText(this, "এই PDF-এর আনলিমিটেড নোট খালি রয়েছে", Toast.LENGTH_SHORT).show()
+                            } else {
+                                saveNoteTxtTarget = pdf.name to note
+                            }
+                        },
+                        onDismiss = { activeOptionsPdf = null }
+                    )
+                }
+
+                if (showImportUrlDialog) {
+                    ImportUrlDialog(
+                        prefilledUrl = prefilledShareUrl,
+                        chosenCoverUri = selectedImportCoverUri,
+                        existingItemCount = urlItems.size,
+                        onPickCoverImage = {
+                            pickImportCoverLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onConfirmImport = { rawUrl, title, coverUri ->
+                            showImportUrlDialog = false
+                            prefilledShareUrl = null
+                            selectedImportCoverUri = null
+                            viewModel.finalizeUrlImport(rawUrl, title, coverUri)
+                        },
+                        onDismiss = {
+                            showImportUrlDialog = false
+                            prefilledShareUrl = null
+                            selectedImportCoverUri = null
+                        }
+                    )
+                }
+
+                if (showCreateFolderDialog) {
+                    CreateFolderDialog(
+                        onConfirm = { name ->
+                            if (viewModel.createFolder(name, selectAfterCreate = true)) {
+                                pendingMovePdfAfterFolderCreate?.let { targetPdf ->
+                                    viewModel.assignPdfToFolder(targetPdf, name.trim())
+                                    pendingMovePdfAfterFolderCreate = null
+                                }
+                                showCreateFolderDialog = false
+                            }
+                        },
+                        onDismiss = {
+                            pendingMovePdfAfterFolderCreate = null
+                            showCreateFolderDialog = false
+                        }
+                    )
+                }
+
+                if (showCreateFolderForSelectedDialog) {
+                    CreateFolderDialog(
+                        title = "নতুন Folder তৈরি করুন",
+                        subtitle = "নির্বাচিত ${selectedKeys.size}টি ফাইলের জন্য ফোল্ডারের নাম দিন:",
+                        hint = "ফোল্ডারের নাম লিখুন (যেমন: জীববিজ্ঞান নোট)",
+                        onConfirm = { name ->
+                            if (viewModel.createFolderFromSelected(name)) {
+                                showCreateFolderForSelectedDialog = false
+                            }
+                        },
+                        onDismiss = { showCreateFolderForSelectedDialog = false }
+                    )
+                }
+
+                managingFolderId?.let { folder ->
+                    ManageFolderDialog(
+                        folderId = folder,
+                        onRename = { newName -> viewModel.renameFolder(folder, newName) },
+                        onDelete = { viewModel.deleteFolder(folder) },
+                        onDismiss = { managingFolderId = null }
+                    )
+                }
+
+                deletingFolderId?.let { folder ->
+                    DeleteFolderConfirmDialog(
+                        folderName = folder,
+                        onConfirm = { viewModel.deleteFolder(folder) },
+                        onDismiss = { deletingFolderId = null }
+                    )
+                }
+
+                moveFolderPdf?.let { pdf ->
+                    MoveToFolderDialog(
+                        folders = folders,
+                        onSelectFolder = { chosen -> viewModel.assignPdfToFolder(pdf, chosen) },
+                        onCreateNewFolder = {
+                            pendingMovePdfAfterFolderCreate = pdf
+                            showCreateFolderDialog = true
+                        },
+                        onDismiss = { moveFolderPdf = null }
+                    )
+                }
+
+                renamePdfTarget?.let { pdf ->
+                    RenamePdfDialog(
+                        pdfFile = pdf,
+                        onConfirm = { newName -> viewModel.renamePdf(pdf, newName) },
+                        onDismiss = { renamePdfTarget = null }
+                    )
+                }
+
+                deletePdfTarget?.let { pdf ->
+                    DeleteConfirmDialog(
+                        title = getString(R.string.delete),
+                        message = "Are you sure you want to delete \"${pdf.name}\"?",
+                        onConfirm = { viewModel.deletePdf(pdf) },
+                        onDismiss = { deletePdfTarget = null }
+                    )
+                }
+
+                deleteUrlItemTarget?.let { item ->
+                    DeleteConfirmDialog(
+                        title = "Delete PDF",
+                        message = "Are you sure you want to delete '${item.title}'?",
+                        onConfirm = { viewModel.deleteUrlItem(item) },
+                        onDismiss = { deleteUrlItemTarget = null }
+                    )
+                }
+
+                saveNoteTxtTarget?.let { (pdfName, noteContent) ->
+                    DownloadNoteTxtDialog(
+                        pdfName = pdfName,
+                        noteContent = noteContent,
+                        onDismiss = { saveNoteTxtTarget = null }
+                    )
                 }
             }
         }
     }
 
-    private fun updateBackgroundSummary(state: MainUiState) {
-        val bgApps = state.backgroundApps
-        val browserCount = bgApps.count { it.isBrowser }
-        val nonBrowserRecentCount = bgApps.count { !it.isBrowser }
-        val summaryText = if (bgApps.isNotEmpty()) {
-            getString(R.string.bg_summary_format, nonBrowserRecentCount, browserCount)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingShareIntent(intent)
+    }
+
+    private fun handleIncomingShareIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        val type = intent.type
+        if (Intent.ACTION_SEND == action && type != null &&
+            ("text/plain" == type || type.startsWith("text/"))
+        ) {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            if (!sharedText.isNullOrEmpty()) {
+                Toast.makeText(this, "Shared URL received: $sharedText", Toast.LENGTH_LONG).show()
+                viewModel.switchToDownloadsTab()
+                prefilledShareUrl = sharedText
+                selectedImportCoverUri = null
+                showImportUrlDialog = true
+            }
+        }
+    }
+
+    private fun checkStoragePermissionAndLoad() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            viewModel.loadPdfFiles()
         } else {
-            getString(R.string.bg_summary_grant_hint)
-        }
-
-        activeSettingsSheetBinding?.tvBgSummary?.text = summaryText
-
-        activeBgSheetBinding?.let { sheetBinding ->
-            sheetBinding.tvSheetSummary.text = summaryText
-            sheetBinding.progressBgLoading.visibility =
-                if (state.isBackgroundLoading && bgApps.isEmpty()) View.VISIBLE else View.GONE
-            sheetBinding.layoutBgEmpty.visibility =
-                if (!state.isBackgroundLoading && bgApps.isEmpty()) View.VISIBLE else View.GONE
-            activeBgAdapter?.submitList(bgApps)
-        }
-    }
-
-    private fun showBackgroundAppsBottomSheet() {
-        val sheetDialog = BottomSheetDialog(this)
-        val sheetBinding = BottomSheetBackgroundAppsBinding.inflate(layoutInflater)
-        sheetDialog.setContentView(sheetBinding.root)
-
-        val bgAdapter = BackgroundAppAdapter { item ->
-            PermissionHelper.openAppDetailsSettings(this, item.packageName)
-        }
-
-        sheetBinding.rvBackgroundApps.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = bgAdapter
-        }
-
-        sheetBinding.btnSheetRefresh.setOnClickListener {
-            viewModel.refreshBackgroundApps()
-            Toast.makeText(this, R.string.toast_refreshed, Toast.LENGTH_SHORT).show()
-        }
-
-        activeBgSheetBinding = sheetBinding
-        activeBgAdapter = bgAdapter
-
-        sheetDialog.setOnDismissListener {
-            activeBgSheetBinding = null
-            activeBgAdapter = null
-        }
-
-        updateBackgroundSummary(viewModel.uiState.value)
-        viewModel.refreshBackgroundApps()
-        sheetDialog.show()
-    }
-
-    private fun showSetLimitDialog(item: AppLimitItem) {
-        val dialogBinding = DialogSetLimitBinding.inflate(layoutInflater)
-
-        dialogBinding.ivDialogAppIcon.setImageDrawable(item.icon)
-        dialogBinding.ivDialogAppIcon.contentDescription =
-            getString(R.string.app_icon_desc, item.appName)
-        dialogBinding.tvDialogAppName.text = item.appName
-        val formattedUsage = UsageTracker.formatMinutes(this, item.usageMinutesToday)
-        dialogBinding.tvDialogUsageToday.text =
-            getString(R.string.usage_today_format, formattedUsage)
-
-        dialogBinding.npHours.apply {
-            minValue = 0
-            maxValue = 23
-            wrapSelectorWheel = true
-        }
-        dialogBinding.npMinutes.apply {
-            minValue = 0
-            maxValue = 59
-            wrapSelectorWheel = true
-        }
-
-        // Each icon keeps its own time: [0] = app limit, [1] = Wi-Fi off.
-        val savedWifi = AppPreferences.getWifiOffMinutes(this, item.packageName)
-        val times = intArrayOf(if (item.hasLimit) item.limitMinutes else 30, savedWifi)
-        val edited = booleanArrayOf(false, false)
-        var mode = 0
-
-        fun showMode(newMode: Int) {
-            mode = newMode
-            dialogBinding.npHours.value = times[mode] / 60
-            dialogBinding.npMinutes.value = times[mode] % 60
-            dialogBinding.tvDialogSectionTitle.setText(
-                if (mode == 0) R.string.dialog_set_limit_title else R.string.dialog_wifi_title
-            )
-            dialogBinding.tvDialogHelper.setText(
-                if (mode == 0) R.string.dialog_limit_helper else R.string.dialog_wifi_helper
-            )
-        }
-
-        val onPicked = android.widget.NumberPicker.OnValueChangeListener { _, _, _ ->
-            times[mode] = dialogBinding.npHours.value * 60 + dialogBinding.npMinutes.value
-            edited[mode] = true
-        }
-        dialogBinding.npHours.setOnValueChangedListener(onPicked)
-        dialogBinding.npMinutes.setOnValueChangedListener(onPicked)
-        dialogBinding.toggleMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (isChecked) showMode(if (checkedId == R.id.btn_mode_wifi) 1 else 0)
-        }
-        showMode(0)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setView(dialogBinding.root)
-            .create()
-
-        dialogBinding.btnSaveLimit.setOnClickListener {
-            // Save the selected setting, plus the other one if it was also changed.
-            if (mode == 0 || edited[0]) {
-                viewModel.saveLimit(item.packageName, times[0])
-                val toastMsg = if (times[0] <= 0) {
-                    getString(R.string.toast_limit_removed, item.appName)
-                } else {
-                    getString(R.string.toast_limit_saved, item.appName)
-                }
-                Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
-            }
-            val savesWifi = mode == 1 || edited[1]
-            if (savesWifi) {
-                AppPreferences.setWifiOffMinutes(this, item.packageName, times[1])
-                Toast.makeText(this, R.string.toast_wifi_saved, Toast.LENGTH_SHORT).show()
-            }
-            if (!PermissionHelper.hasUsageAccessPermission(this) ||
-                !PermissionHelper.isAccessibilityServiceEnabled(this)
-            ) {
-                Toast.makeText(this, R.string.toast_permissions_missing, Toast.LENGTH_LONG).show()
-            } else if (savesWifi && times[1] > 0 &&
-                !(AppPreferences.isShizukuModeEnabled(this) && ShizukuHelper.isReady())
-            ) {
-                Toast.makeText(this, R.string.toast_wifi_needs_shizuku, Toast.LENGTH_LONG).show()
-            }
-            dialog.dismiss()
-        }
-
-        dialogBinding.btnResetLimit.setOnClickListener {
-            if (mode == 0) {
-                viewModel.resetLimit(item.packageName)
-                Toast.makeText(
-                    this,
-                    getString(R.string.toast_limit_removed, item.appName),
-                    Toast.LENGTH_SHORT
-                ).show()
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                viewModel.loadPdfFiles()
             } else {
-                AppPreferences.setWifiOffMinutes(this, item.packageName, 0)
-                Toast.makeText(this, R.string.toast_wifi_saved, Toast.LENGTH_SHORT).show()
+                storagePermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
-            dialog.dismiss()
         }
-
-        dialog.show()
     }
 
-    private fun showResetAllConfirmationDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_reset_all_title)
-            .setMessage(R.string.dialog_reset_all_message)
-            .setNegativeButton(R.string.btn_cancel, null)
-            .setPositiveButton(R.string.btn_reset_all_confirm) { _, _ ->
-                viewModel.resetAllLimits()
-                Toast.makeText(this, R.string.toast_all_limits_reset, Toast.LENGTH_SHORT).show()
+    private fun stopFloatingBubbleIfRunning() {
+        if (FloatingBubbleService.isServiceRunning) {
+            try {
+                val serviceIntent = Intent(this, FloatingBubbleService::class.java).apply {
+                    action = FloatingBubbleService.ACTION_STOP
+                }
+                stopService(serviceIntent)
+                FloatingBubbleService.isServiceRunning = false
+            } catch (_: Exception) {
             }
-            .show()
+        }
+    }
+
+    private fun openPdfViewer(pdfFile: PdfFile) {
+        val intent = Intent(this, PdfViewerActivity::class.java).apply {
+            putExtra(PdfViewerActivity.EXTRA_PDF_PATH, pdfFile.path)
+            putExtra(PdfViewerActivity.EXTRA_PDF_NAME, pdfFile.name)
+            pdfFile.uri?.let { putExtra(PdfViewerActivity.EXTRA_PDF_URI, it.toString()) }
+        }
+        startActivity(intent)
+    }
+
+    private fun handleDownloadOrRead(item: UrlPdfItem) {
+        val localPath = item.localFilePath
+        if (item.isDownloaded && !localPath.isNullOrEmpty()) {
+            val file = File(localPath)
+            if (file.exists() && UrlPdfManager.isValidPdfFile(file)) {
+                val uri = FileProvider.getUriForFile(this, PdfUtils.fileProviderAuthority(this), file)
+                val intent = Intent(this, PdfViewerActivity::class.java).apply {
+                    putExtra(PdfViewerActivity.EXTRA_PDF_PATH, file.absolutePath)
+                    putExtra(PdfViewerActivity.EXTRA_PDF_NAME, item.title)
+                    putExtra(PdfViewerActivity.EXTRA_PDF_URI, uri.toString())
+                }
+                startActivity(intent)
+                return
+            } else {
+                viewModel.markItemCorruptAndRedownload(item)
+                return
+            }
+        }
+        viewModel.startOrResumeDownload(item)
+    }
+
+    private fun openWithExternalApp(pdfFile: PdfFile) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(pdfFile.uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.open_with)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No external application found for PDF", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun copyText(label: String, text: String, toastMessage: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            Toast.makeText(this, toastMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun createDesktopShortcut(pdfFile: PdfFile) {
+        if (ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+            val shortcutIntent = Intent(this, PdfViewerActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                putExtra(PdfViewerActivity.EXTRA_PDF_PATH, pdfFile.path)
+                putExtra(PdfViewerActivity.EXTRA_PDF_NAME, pdfFile.name)
+                pdfFile.uri?.let { putExtra(PdfViewerActivity.EXTRA_PDF_URI, it.toString()) }
+            }
+            val pinShortcutInfo = ShortcutInfoCompat.Builder(this, "pdf_${pdfFile.id}")
+                .setShortLabel(pdfFile.name)
+                .setIcon(IconCompat.createWithResource(this, R.drawable.ic_pdf_file))
+                .setIntent(shortcutIntent)
+                .build()
+            ShortcutManagerCompat.requestPinShortcut(this, pinShortcutInfo, null)
+            Toast.makeText(this, "Pinned \"${pdfFile.name}\" to Home Screen!", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Shortcut requested for Home Screen", Toast.LENGTH_SHORT).show()
+        }
     }
 }
