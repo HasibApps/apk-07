@@ -30,6 +30,7 @@
 | **ফাইলের নাম** | `AppTimeLimiter-v4.0.apk` |
 | **ভার্সন** | **4.0** (versionCode `4`) |
 | **প্যাকেজ আইডি** | `com.onegoogle.applimiter` |
+| **ফাইল সাইজ** | **≈ 5.0 MB** (5,272,225 bytes) |
 | **মিনিমাম SDK** | 24 — Android 7.0 (Nougat) বা তার বেশি |
 | **টার্গেট SDK** | 36 (Android 16) |
 | **সাইনিং** | ✅ Release সার্টিফিকেট দিয়ে সাইনড (alias `upload`) |
@@ -37,23 +38,21 @@
 | **বিল্ড প্ল্যাটফর্ম** | GitHub Actions (স্বয়ংক্রিয়, সাইনড রিলিজ) |
 | **রিলিজ** | [GitHub Release v4.0](https://github.com/HasibApps/apk-07/releases/tag/v4.0) |
 
-### 🔗 ডাউনলোড লিংক
+### 🔗 ডাউনলোড লিংক — এক ক্লিকে Copy ও Download
 
-**Direct APK download link:**
+**⬇️ ডাউনলোড বাটন** (এক ক্লিকে APK সেভ হবে):
+
+<p align="center">
+  <a href="https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.apk">
+    <img src="https://img.shields.io/badge/⬇️%20Download%20APK%20v4.0%20(5.0%20MB)-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download App Time Limiter v4.0 APK" />
+  </a>
+</p>
+
+**📋 কপি বাটন** — নিচের কোড ব্লকের উপর মাউস দিলে যে **📋 copy বাটন** ডান-উপরে আসে, সেটিতে **এক ক্লিকে করলেই APK ডাউনলোড লিংকটি অটো-কপি** হয়ে যাবে:
 
 ```
 https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.apk
 ```
-
-> 💡 উপরের code block-এর **copyআইকনে** (বা নিচের বাটনে) ক্লিক করলে লিংকটি এক ক্লিকে copy হয়ে যাবে।
-
-<p align="center">
-  <button onclick="navigator.clipboard.writeText('https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.apk').then(()=>{this.textContent='✅ Link Copied!';setTimeout(()=>this.textContent='📋 Copy Download Link',2000);})" style="cursor:pointer;background:#2ea44f;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:15px;font-weight:600;">📋 Copy Download Link</button>
-  &nbsp;
-  <a href="https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.apk" download>
-    <button style="cursor:pointer;background:#0969da;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:15px;font-weight:600;">⬇️ Download APK</button>
-  </a>
-</p>
 
 📱 **সবচেয়ে সহজ উপায়:** [GitHub Release পেজ](https://github.com/HasibApps/apk-07/releases/tag/v4.0)-এ গিয়ে `AppTimeLimiter-v4.0.apk` ফাইলটির উপর ক্লিক করে সরাসরি ডাউনলোড করুন — অথবা **[সর্বশেষ রিলিজ](https://github.com/HasibApps/apk-07/releases/latest/download/AppTimeLimiter-v4.0.apk)** লিংকটি ব্যবহার করুন (সবসময় নতুনতম APK-তে পৌঁছায়)।
 
@@ -120,6 +119,7 @@ https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.a
 | কাজ | লিংক |
 |---|---|
 | ▶️ Workflow (Build & Release Signed APK) | [actions/workflows/build.yml](https://github.com/HasibApps/apk-07/actions/workflows/build.yml) |
+| ✅ সর্বশেষ সফল বিল্ড রান | [Run #50725343069](https://github.com/HasibApps/apk-07/actions/runs/50725343069) |
 | 🕐 সব বিল্ড রান ইতিহাস | [Actions Runs](https://github.com/HasibApps/apk-07/actions) |
 | 📦 আর্টিফ্যাক্ট (প্রতিটি রানে APK) | প্রতিটি Run → *Artifacts* সেকশন |
 | 🏷️ রিলিজ পেজ (APK সহ) | [Release v4.0](https://github.com/HasibApps/apk-07/releases/tag/v4.0) |
