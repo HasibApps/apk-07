@@ -30,7 +30,7 @@
 | **ফাইলের নাম** | `AppTimeLimiter-v4.0.apk` |
 | **ভার্সন** | **4.0** (versionCode `4`) |
 | **প্যাকেজ আইডি** | `com.onegoogle.applimiter` |
-| **ফাইল সাইজ** | **≈ 5.0 MB** (5,272,225 bytes) |
+| **ফাইল সাইজ** | **≈ 5.0 MB** |
 | **মিনিমাম SDK** | 24 — Android 7.0 (Nougat) বা তার বেশি |
 | **টার্গেট SDK** | 36 (Android 16) |
 | **সাইনিং** | ✅ Release সার্টিফিকেট দিয়ে সাইনড (alias `upload`) |
