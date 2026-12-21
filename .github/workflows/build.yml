@@ -1,0 +1,89 @@
+name: Build and publish signed APK
+
+on:
+  push:
+    branches:
+      - arena/5da0b42f-apk-07
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-time-limiter-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Missing signing secrets. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, and ANDROID_KEY_PASSWORD in GitHub Actions repository secrets. See README.md for setup."
+            exit 1
+          fi
+
+      - name: Prepare signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-upload.jks"
+          test -s "$RUNNER_TEMP/release-upload.jks"
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-upload.jks
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease --stacktrace
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          cp app/build/outputs/apk/release/app-release.apk release/app-time-limiter-v3.0.0.apk
+          sha256sum release/app-time-limiter-v3.0.0.apk > release/SHA256SUMS.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-time-limiter-v3.0.0-signed
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-time-limiter-v3.0.0
+          target_commitish: ${{ github.sha }}
+          name: App Time Limiter v3.0.0
+          body: |
+            App Time Limiter v3.0 release built and signed by GitHub Actions.
+
+            **Install:** download `app-time-limiter-v3.0.0.apk` and install it on Android 7.0 (API 24) or later. Grant Usage Access and Accessibility access in Android Settings to enable enforcement.
+
+            SHA-256 checksum is included as `SHA256SUMS.txt`.
+          files: |
+            release/app-time-limiter-v3.0.0.apk
+            release/SHA256SUMS.txt
+          make_latest: true
+          fail_on_unmatched_files: true
