@@ -119,7 +119,7 @@ https://github.com/HasibApps/apk-07/releases/download/v4.0/AppTimeLimiter-v4.0.a
 | কাজ | লিংক |
 |---|---|
 | ▶️ Workflow (Build & Release Signed APK) | [actions/workflows/build.yml](https://github.com/HasibApps/apk-07/actions/workflows/build.yml) |
-| ✅ সর্বশেষ সফল বিল্ড রান | [Run #50725343069](https://github.com/HasibApps/apk-07/actions/runs/50725343069) |
+| ✅ সর্বশেষ সফল বিল্ড রান | [Run #50727448657](https://github.com/HasibApps/apk-07/actions/runs/50727448657) |
 | 🕐 সব বিল্ড রান ইতিহাস | [Actions Runs](https://github.com/HasibApps/apk-07/actions) |
 | 📦 আর্টিফ্যাক্ট (প্রতিটি রানে APK) | প্রতিটি Run → *Artifacts* সেকশন |
 | 🏷️ রিলিজ পেজ (APK সহ) | [Release v4.0](https://github.com/HasibApps/apk-07/releases/tag/v4.0) |
