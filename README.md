@@ -34,7 +34,7 @@
 | **ফাইলের নাম** | `PdfGallery-v7.0.apk` |
 | **ভার্সন** | **7.0** (versionCode `7`) |
 | **প্যাকেজ আইডি** | `com.aistudio.pdfgallery.kxrvmp` |
-| **ফাইল সাইজ** | **≈ 98 MB** |
+| **ফাইল সাইজ** | **≈ 58.8 MB** (58,821,493 bytes) |
 | **মিনিমাম SDK** | 24 — Android 7.0 (Nougat) বা তার বেশি |
 | **টার্গেট SDK** | 36 (Android 16) |
 | **সাইনিং** | ✅ Release সার্টিফিকেট দিয়ে সাইনড (alias `upload`) |
