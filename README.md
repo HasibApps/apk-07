@@ -49,7 +49,7 @@
 
 <p align="center">
   <a href="https://github.com/HasibApps/apk-07/releases/download/pdf-gallery-v7.0/PdfGallery-v7.0.apk">
-    <img src="https://img.shields.io/badge/⬇️%20Download%20APK%20v7.0%20(≈98%20MB)-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download PDF Gallery v7.0 APK" />
+    <img src="https://img.shields.io/badge/⬇️%20Download%20APK%20v7.0%20(≈58.8%20MB)-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download PDF Gallery v7.0 APK" />
   </a>
 </p>
 
@@ -142,6 +142,7 @@ https://github.com/HasibApps/apk-07/releases/download/pdf-gallery-v7.0/PdfGaller
 | কাজ | লিংক |
 |---|---|
 | ▶️ Workflow (Build & Release Signed APK) | [actions/workflows/build.yml](https://github.com/HasibApps/apk-07/actions/workflows/build.yml) |
+| ✅ সর্বশেষ সফল বিল্ড রান | [Run #50784655813](https://github.com/HasibApps/apk-07/actions/runs/50784655813) |
 | 🕐 সব বিল্ড রান ইতিহাস | [Actions Runs](https://github.com/HasibApps/apk-07/actions) |
 | 📦 আর্টিফ্যাক্ট (প্রতিটি রানে APK) | প্রতিটি Run → *Artifacts* সেকশন |
 | 🏷️ রিলিজ পেজ (APK সহ) | [Release pdf-gallery-v7.0](https://github.com/HasibApps/apk-07/releases/tag/pdf-gallery-v7.0) |
