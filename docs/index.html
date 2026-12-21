@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>App Time Limiter — APK Download</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, "Noto Sans Bengali", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #eef3ff; background: radial-gradient(ellipse at top, #253b66, #101827 65%); }
+    main { width: min(100%, 600px); padding: clamp(26px, 7vw, 48px); border: 1px solid #344563; border-radius: 24px; background: #18243a; box-shadow: 0 24px 80px #05091299; }
+    .eyebrow { color: #9eb8ff; font-size: .9rem; letter-spacing: .05em; }
+    h1 { margin: 12px 0; font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.15; }
+    p { color: #c1cce0; line-height: 1.75; }
+    .version { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #253a60; color: #c9d7ff; font-size: .9rem; }
+    .actions { display: grid; gap: 12px; margin-top: 28px; }
+    a, button { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; border: 0; border-radius: 12px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .download { color: #102018; background: #8df0b0; }
+    .copy { color: #eef3ff; background: #30456b; }
+    .copy:hover { background: #3c5682; }
+    #status { min-height: 1.5em; margin: 2px 0 0; color: #a9f1c1; text-align: center; }
+    small { display: block; margin-top: 24px; color: #9caac1; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">HasibApps · Android</div>
+    <h1>App Time Limiter</h1>
+    <span class="version">Version 2.0 · Signed APK</span>
+    <p>নিচের বোতামে APK ডাউনলোড করুন, অথবা “ডাউনলোড লিংক কপি করুন” চাপলে সরাসরি APK-এর লিংক ক্লিপবোর্ডে কপি হবে।</p>
+    <div class="actions">
+      <a class="download" href="https://github.com/HasibApps/apk-07/releases/latest/download/app-time-limiter-v2.0.apk">⬇️ APK ডাউনলোড</a>
+      <button class="copy" id="copy-button" type="button">📋 ডাউনলোড লিংক কপি করুন</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </div>
+    <small>এই অ্যাপের দৈনিক অ্যাপ-ব্যবহার সীমা কার্যকর করতে Usage Access এবং Accessibility Service অনুমতি লাগতে পারে। APK কেবল GitHub Release থেকে ডাউনলোড করুন।</small>
+  </main>
+  <script>
+    const apkUrl = 'https://github.com/HasibApps/apk-07/releases/latest/download/app-time-limiter-v2.0.apk';
+    const button = document.getElementById('copy-button');
+    const status = document.getElementById('status');
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(apkUrl);
+        status.textContent = 'লিংক কপি হয়েছে!';
+      } catch (error) {
+        const field = document.createElement('textarea');
+        field.value = apkUrl;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        status.textContent = copied ? 'লিংক কপি হয়েছে!' : 'কপি করা যায়নি—ডাউনলোড বোতামে চাপুন।';
+      }
+    });
+  </script>
+</body>
+</html>

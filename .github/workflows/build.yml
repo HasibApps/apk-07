@@ -1,0 +1,101 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Create/update the GitHub Release for App Time Limiter v2.0
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Restore signing certificate or create a one-run certificate
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_STORE_PASSWORD" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-signing.p12"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release-signing.p12" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$ANDROID_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+            chmod 600 "$RUNNER_TEMP/release-signing.p12"
+            echo 'Using the repository-protected Android release certificate.'
+          else
+            echo 'Signing secrets are not configured; generating a one-run certificate. Configure all three ANDROID_* secrets to keep the signer stable across releases.'
+            PASSWORD="$(openssl rand -hex 32)"
+            KEYSTORE="$RUNNER_TEMP/release-signing.p12"
+            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KEYSTORE" \
+              -storepass "$PASSWORD" -keypass "$PASSWORD" -alias upload \
+              -keyalg RSA -keysize 3072 -validity 10000 \
+              -dname 'CN=HasibApps App Time Limiter, OU=Android Release, O=HasibApps, C=BD'
+            echo "KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+            chmod 600 "$KEYSTORE"
+          fi
+
+      - name: Build signed release APK
+        run: |
+          gradle --no-daemon assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-time-limiter-v2.0.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-time-limiter-v2.0.apk
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-time-limiter-v2.0
+          path: app/build/outputs/apk/release/app-time-limiter-v2.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=app-time-limiter-v2.0.0
+          APK=app/build/outputs/apk/release/app-time-limiter-v2.0.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title 'App Time Limiter v2.0' \
+              --notes 'Signed Android APK for App Time Limiter v2.0. Built from the repository source with GitHub Actions.' \
+              --latest
+          fi
