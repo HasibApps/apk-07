@@ -1,6 +1,7 @@
 <div align="center">
 
 # 📱 App Time Limiter — *One Google*
+নতুন v:4_2 link= https://github.com/hasibapp/app-time-limiter-v4-2/releases/download/v4.2.0/app-debug.apk
 
 **আপনার অ্যাপগুলোর দৈনিক ব্যবহারের সময় সীমা ঠিক করুন — সীমা শেষ হলে সাথে সাথে Home স্ক্রিনে ফিরে যাবে।**
 
